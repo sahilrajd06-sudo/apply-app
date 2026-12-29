@@ -272,3 +272,44 @@ if st.button("Write the email"):
             company = manual_company.strip() or company
             st.session_state["subject"] = f"Application for {title or 'AI Engineer'} - {profile['name']}"
             st.session_state["body"]
+ = fill_template(
+                profile["template"], profile["signature"], recruiter_name, title, company, line
+            )
+        except Exception as error:
+            st.error(f"Could not write the email: {error}")
+
+st.text_input("Subject", key="subject")
+st.text_area("Email (you can edit it before sending)", key="body", height=420)
+
+to_addr = recruiter.strip()
+already = bool(EMAIL_PATTERN.match(to_addr)) and was_sent(to_addr)
+allow_again = True
+if already:
+    st.warning("You already emailed this address.")
+    allow_again = st.checkbox("Send again anyway")
+
+if st.button("Send application", type="primary"):
+    if not EMAIL_PATTERN.match(to_addr):
+        st.error("Enter a valid recruiter email.")
+    elif not profile["resume_file"] or not Path(profile["resume_file"]).exists():
+        st.error("Save your resume in Step 1 first.")
+    elif not st.session_state["subject"].strip() or not st.session_state["body"].strip():
+        st.error("Click 'Write the email' first, or type the subject and email.")
+    elif "[" in st.session_state["body"] and re.search(r"\[(Recruiter Name|Job Title|Company|Tailored Line)\]", st.session_state["body"]):
+        st.error("The email still has a [placeholder] in it. Fix it before sending.")
+    elif not allow_again:
+        st.error("Tick 'Send again anyway' to email this address again.")
+    elif not (os.environ.get("GMAIL_ADDRESS") and os.environ.get("GMAIL_APP_PASSWORD")):
+        st.error("Gmail details are not set in this window. See the setup steps.")
+    else:
+        try:
+            send_email(to_addr, st.session_state["subject"], st.session_state["body"], profile["resume_file"])
+            log_sent(to_addr, st.session_state["subject"])
+            st.success(f"Sent to {to_addr} with your resume attached.")
+        except Exception as error:
+            st.error(f"Could not send: {error}")
+
+if LOG_FILE.exists():
+    st.subheader("Sent so far")
+    with open(LOG_FILE, newline="", encoding="utf-8") as f:
+        st.dataframe(list(csv.DictReader(f))[::-1])
