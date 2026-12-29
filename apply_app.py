@@ -271,8 +271,7 @@ if st.button("Write the email"):
             title = manual_title.strip() or title
             company = manual_company.strip() or company
             st.session_state["subject"] = f"Application for {title or 'AI Engineer'} - {profile['name']}"
-            st.session_state["body"]
- = fill_template(
+                        st.session_state["body"] = fill_template(
                 profile["template"], profile["signature"], recruiter_name, title, company, line
             )
         except Exception as error:
